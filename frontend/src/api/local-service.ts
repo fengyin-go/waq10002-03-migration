@@ -50,7 +50,8 @@ export function createEntry(key: string, values: Record<string, string>): Action
 
 export function runAction(key: string, id: number, action: string): ActionResult {
   const meta = moduleMeta(key)
-  const target = domainFor(key).actionTarget(action)
+  const domain = domainFor(key)
+  const target = domain.actionTarget(action)
   if (!target) {
     return { ok: false, message: `${meta.entity}没有登记「${action}」这个动作` }
   }
@@ -58,6 +59,16 @@ export function runAction(key: string, id: number, action: string): ActionResult
   const index = rows.findIndex((row) => Number(row.id) === id)
   if (index < 0) {
     return { ok: false, message: `没有找到编号为 ${id} 的${meta.entity}` }
+  }
+  // 模块级动作前校验（例如巡检路线确认必须先核对同路线的完整三段剖面）。
+  const guardAction = (domain as unknown as {
+    guardAction?: (row: EntryRow, action: string) => { ok: true } | { ok: false; message: string }
+  }).guardAction
+  if (typeof guardAction === 'function') {
+    const verdict = guardAction(rows[index], action)
+    if (!verdict.ok) {
+      return { ok: false, message: verdict.message }
+    }
   }
   const hold = meta.hold
   if (hold && action === hold.action) {
@@ -67,8 +78,13 @@ export function runAction(key: string, id: number, action: string): ActionResult
     }
   }
   const lastStatus = meta.statuses[meta.statuses.length - 1]
+  const actionPatch = (domain as unknown as {
+    actionPatch?: (row: EntryRow, action: string) => Partial<EntryRow> | null
+  }).actionPatch
+  const patch = typeof actionPatch === 'function' ? actionPatch(rows[index], action) : null
   const updated: EntryRow = {
     ...rows[index],
+    ...(patch ?? {}),
     status: target,
     pending: target !== lastStatus && target !== '已确认',
     abnormal: NEGATIVE_ACTIONS.some((verb) => action.startsWith(verb)),

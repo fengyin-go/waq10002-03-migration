@@ -1,3 +1,39 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>现场路线图册</title></head>
-<body><nav><a href="/">返回工作台</a></nav><main><h1>现场路线图册</h1><p>北岭步道 · 三段观察路线</p><button id="open">查看沿线剖面</button><section id="profile" aria-live="polite"></section></main><script type="module" src="./desk.js"></script></body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>现场路线图册</title>
+  </head>
+  <body class="atlas-body">
+    <nav class="atlas-topnav">
+      <a id="back-home" href="./" data-testid="back-workbench">返回工作台</a>
+      <span>管线巡检台 · 路线图册</span>
+    </nav>
+    <main class="atlas-shell">
+      <header class="atlas-header">
+        <h1>现场路线图册</h1>
+        <p class="atlas-subtitle">北岭步道 · 三段观察路线（北坡 / 山脊 / 东谷）。打开图册不会下载剖面读数，点击下方按钮才加载当次所选版本的三段剖面。</p>
+        <div id="atlas-context" class="atlas-context" data-testid="atlas-context"></div>
+      </header>
+
+      <section class="atlas-toolbar" aria-label="剖面加载控制">
+        <label>
+          剖面版本
+          <select id="version-select" data-testid="version-select" aria-label="选择剖面版本"></select>
+        </label>
+        <button id="open" class="atlas-btn primary" type="button" data-testid="open-profile">查看沿线剖面</button>
+        <span id="atlas-status" class="atlas-status" role="status" aria-live="polite"></span>
+      </section>
+
+      <section id="profile" aria-live="polite" data-testid="profile-panel"></section>
+
+      <footer class="atlas-foot">
+        剖面按版本独立加载：同一版本的北坡、山脊、东谷三段读数整体一致，版本号与东谷终点在加载剖面后随结果展示。<br />
+        从巡检记录进入并完成核对后，版本与东谷终点会随该条巡检记录留档；图册后续发版不会改写已确认记录中的读数。
+      </footer>
+    </main>
+    <script type="module" src="./src/atlas/desk.ts"></script>
+  </body>
+</html>

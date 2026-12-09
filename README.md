@@ -12,11 +12,15 @@
 ```text
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端（唯一运行单元）
-│   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/domain/           每个模块独立数据计算与状态逻辑
+│   ├── desk.html             路线图册 MPA 入口（相对 base，可随包部署到任意站点目录）
+│   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台（含巡检剖面核对列与详情快照）
+│   ├── src/atlas/            图册控制器、版本目录、按需加载器、版本剖面数据、核对凭证存储
+│   ├── src/router/           路由 base 随部署站点目录运行时解析
+│   ├── src/runtime/base.ts   站点目录/图册地址与 base 反推
+│   ├── src/domain/           每个模块独立数据计算与状态逻辑（patrol 含剖面确认闸门）
 │   ├── src/api/local-service.ts   本地数据服务：列表、筛选、动作流转、导出
 │   ├── src/data/             模块元数据 / 示例数据 / localStorage 持久化
-│   └── vite.config.ts        dev server 配置（open: false，无 /api 代理）
+│   └── vite.config.ts        dev server 配置（open: false，无 /api 代理，base: './'）
 ├── .gitignore
 └── docker-compose.yml
 ```
@@ -37,6 +41,55 @@ npm run dev
 cd frontend
 npm run build
 ```
+
+## 站点目录与北站迁移（根目录 + /depots/north/inspection 双部署）
+
+巡检工作台（`index.html` + Vue 应用）与路线图册（`desk.html`）使用同一套生产包，
+构建时 `vite.config.ts` 的 `base` 为相对路径 `./`，因此**同一份 `dist/` 可以整包放到任意站点目录**：
+
+```text
+站点根（域名根目录部署）：
+  /index.html                 工作台
+  /desk.html                  路线图册
+  /assets/app-*.js            工作台资源（相对引用）
+  /assets/beiling-v1-*.js    北岭剖面 V1 懒加载资源
+  /assets/beiling-v2-*.js    北岭剖面 V2 懒加载资源
+
+北站目录部署（/depots/north/inspection）：
+  /depots/north/inspection/index.html
+  /depots/north/inspection/desk.html
+  /depots/north/inspection/assets/...
+```
+
+- 工作台路由 base 在运行时从入口 chunk 的 URL（`<站点目录>/assets/app-*.js`）反推，
+  所以直达 `https://host/depots/north/inspection/repair`（维修登记书签/深链）会正确挂载并显示
+  「维修登记」标题；刷新同样可用。
+- `index.html` 顶部「查阅路线图册」链接与图册页「返回工作台」链接都是站点目录内的相对地址；
+  工作台巡检路线每行还有「查阅路线图册」入口，携带 `route / recordId / version / back` 上下文。
+  页面、脚本与剖面请求都不会离开当前站点目录。
+- 域名根目录与北站目录分别部署（同一份包复制两份，或分别以不同 base 构建）后，
+  维修登记、图册往返和已保存的 `desk.html?...` 公开地址均可用。
+- 静态服务器对无扩展名的 SPA 深链需要回退到对应部署目录的 `index.html`
+  （对带扩展名但缺失的资源仍返回 404）。
+
+## 路线图册版本与巡检确认闭环
+
+- 图册打开时只加载外壳与版本元数据，**不下载剖面读数**；点击「查看沿线剖面」才按所选版本
+  动态导入对应 chunk（`src/atlas/profiles/<路线>-<版本>.ts`），只加载当次版本所需内容。
+- 北岭步道（`beiling`）有两个版本：V1 东谷终点 **127 米**（旧版读数），
+  V2 东谷终点 **172 米**（当前发布，前两段不变）；西沟步道（`xigou`）是另一条完整三段路线。
+  剖面结果始终展示版本徽标、版本号/发布日期与连续的三段文本
+  （如「东谷：351 至 172 米」）和 `东谷终点：172 米`，巡检员可分清本次看到的版本。
+- 已打开的图册遇到发布切换、所选版本 chunk 加载失败时，剖面区显示错误与恢复入口
+  （重试同版本 / 查看当前发布版本 / 重新打开本站图册 / 返回工作台），不会留下空白。
+- 从「待确认」的北岭巡检记录（seed `patrol` id=4，`图册路线=beiling`）进入图册并完整查看
+  三段剖面后，图册把核对凭证写入 `localStorage` 键 `pipeline-patrol:profile-receipts`。
+  回巡检路线点「确认记录」时，`src/domain/patrol.ts` 的 `guardAction` 强制校验：
+  必须拿到完整三段、且凭证路线与该记录关联路线一致；缺剖面或来自另一条路线（如西沟）时
+  动作返回失败，记录保持「待确认」。
+- 确认成功后，版本号、版本说明、东谷终点与三段读数作为 `profileCheck` 快照固化到该巡检行
+  （随 `pipeline-patrol:entries` 持久化）。列表的「剖面核对」列与「查看核对」详情弹窗可重开核对；
+  之后再打开新版图册只会更新最新凭证，**不会改写已确认记录的快照读数**。
 
 ## 业务模块
 
